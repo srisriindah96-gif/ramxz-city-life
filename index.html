@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RAMXZ CITY LIFE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial}
+#hud{position:absolute;top:15px;left:15px;color:white;background:#101827cc;padding:12px;border-radius:12px;font-weight:bold;z-index:2}
+#controls{position:absolute;bottom:25px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:end;z-index:2}
+.pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:5px}
+button{border:0;border-radius:12px;background:#101827cc;color:white;font-size:22px;font-weight:bold;touch-action:none}
+.pad button{width:48px;height:48px}
+#jump{width:65px;height:65px;border-radius:50%;background:#087cff}
+</style>
+</head>
+<body>
+<div id="hud">RAMXZ CITY LIFE<br><span id="status">Loading city...</span></div>
+<div id="controls">
+<div class="pad">
+<span></span><button data-key="up">▲</button><span></span>
+<button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button>
+</div>
+<button id="jump">JUMP</button>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,35,120);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,200);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x64748b,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(20,40,20);
+scene.add(sun);
+
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(200,200),
+new THREE.MeshStandardMaterial({color:0x65a35b})
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.1;
+scene.add(ground);
+
+function road(x,z,w,d){
+const m=new THREE.Mesh(
+new THREE.BoxGeometry(w,.12,d),
+new THREE.MeshStandardMaterial({color:0x333943})
+);
+m.position.set(x,0,z);
+scene.add(m);
+}
+road(0,0,14,200);
+road(0,0,200,14);
+
+const colors=[0xd9e2ec,0xf0b67f,0x9db4c0,0xc8b6e2,0xe6cfa8];
+
+for(let x=-50;x<=50;x+=18){
+for(let z=-50;z<=50;z+=18){
+if(Math.abs(x)<12||Math.abs(z)<12)continue;
+const h=8+Math.random()*18;
+const b=new THREE.Mesh(
+new THREE.BoxGeometry(9,h,9),
+new THREE.MeshStandardMaterial({
+color:colors[Math.floor(Math.random()*colors.length)]
+})
+);
+b.position.set(x,h/2,z);
+scene.add(b);
+const roof=new THREE.Mesh(
+new THREE.BoxGeometry(9.2,.4,9.2),
+new THREE.MeshStandardMaterial({color:0x455468})
+);
+roof.position.set(x,h,z);
+scene.add(roof);
+}
+}
+
+const player=new THREE.Group();
+
+const body=new THREE.Mesh(
+new THREE.BoxGeometry(1,1.5,.6),
+new THREE.MeshStandardMaterial({color:0x087cff})
+);
+body.position.y=1.2;
+player.add(body);
+
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.42,16,16),
+new THREE.MeshStandardMaterial({color:0xffc89a})
+);
+head.position.y=2.2;
+player.add(head);
+
+scene.add(player);
+
+const keys={up:false,down:false,left:false,right:false};
+
+document.querySelectorAll('[data-key]').forEach(btn=>{
+const key=btn.dataset.key;
+btn.addEventListener('pointerdown',e=>{
+e.preventDefault();
+keys[key]=true;
+btn.setPointerCapture(e.pointerId);
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>{
+btn.addEventListener(ev,()=>keys[key]=false);
+});
+});
+
+addEventListener('keydown',e=>{
+if(e.key==='ArrowUp'||e.key==='w')keys.up=true;
+if(e.key==='ArrowDown'||e.key==='s')keys.down=true;
+if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;
+if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
+});
+
+addEventListener('keyup',e=>{
+if(e.key==='ArrowUp'||e.key==='w')keys.up=false;
+if(e.key==='ArrowDown'||e.key==='s')keys.down=false;
+if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;
+if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
+});
+
+document.getElementById('jump').onclick=()=>{
+player.position.y=.8;
+setTimeout(()=>player.position.y=0,250);
+};
+
+camera.position.set(0,6,10);
+const clock=new THREE.Clock();
+
+function animate(){
+requestAnimationFrame(animate);
+const dt=Math.min(clock.getDelta(),.05);
+let dx=0,dz=0;
+
+if(keys.up)dz-=1;
+if(keys.down)dz+=1;
+if(keys.left)dx-=1;
+if(keys.right)dx+=1;
+
+const len=Math.hypot(dx,dz);
+if(len>0){
+player.position.x+=dx/len*9*dt;
+player.position.z+=dz/len*9*dt;
+}
+
+player.position.x=THREE.MathUtils.clamp(player.position.x,-90,90);
+player.position.z=THREE.MathUtils.clamp(player.position.z,-90,90);
+
+camera.position.lerp(
+new THREE.Vector3(player.position.x,6,player.position.z+10),.08
+);
+camera.lookAt(player.position.x,1,player.position.z);
+
+renderer.render(scene,camera);
+}
+
+document.getElementById('status').textContent='City Ready';
+animate();
+
+addEventListener('resize',()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
